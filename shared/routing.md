@@ -1,0 +1,1 @@
+按需选择，不串成固定流程：目标模糊或跑偏用 wl-project-goals；路线与取舍用 wl-design-principles；需要实验或找反例用 wl-empirical-research；交付核验用 wl-verification。简单问答不启动整套流程。沿用项目原约定和最新验收清单，不额外要求用户填表。TTLflow / Toonflow 的创作、保存、重拍和插件构建按需看 wl-verification/references/ttlflow.md。
