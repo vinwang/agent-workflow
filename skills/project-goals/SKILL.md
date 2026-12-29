@@ -1,5 +1,5 @@
 ---
-name: wl-project-goals
+name: project-goals
 description: 在目标模糊、需要制定项目方案或判断任务范围及完成标准时，明确实际用途、约束与可验收结果；不替代具体实现或验收执行。
 ---
 

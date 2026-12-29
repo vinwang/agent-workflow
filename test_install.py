@@ -11,9 +11,7 @@ class InstallTests(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.home = Path(tmp.name).resolve()
-        self.agents = ["codex", "claude", "orca", "workbuddy", "codebuddy"]
-        for agent in ("workbuddy", "codebuddy"):
-            (self.home / w.LINKS[agent]).mkdir(parents=True)
+        self.agents = list(w.RULES)
         self.soul = self.home / w.RULES["orca"]
         self.soul.parent.mkdir(parents=True)
         self.soul.write_text("# 开发总控\n\n## 授权记录\n仅本地\n")
@@ -30,14 +28,37 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(w.plan(self.home, self.agents))
         self.assertEqual(self.soul.stat().st_mode & 0o777, 0o600)
         self.assertTrue(self.soul.read_text().endswith("## 授权记录\n仅本地\n"))
-        for f in w.FILES:
-            for root in w.LINKS.values():
-                self.assertEqual((self.home / root / f).read_bytes(),
-                                 (self.home / ".agents/skills" / f).read_bytes())
+        self.assertFalse((self.home / ".agents/skills").exists())
         w.apply(self.home, w.restore(self.home, name))
         self.assertEqual(self.soul.read_bytes(), self.original)
         self.assertFalse((self.home / w.STATE).exists())
         self.assertEqual(w.plan(self.home, self.agents), self.changes)
+
+    def test_migrate_only_unchanged_after_install(self):
+        self.install()
+        state = self.home / w.STATE
+        old = ".claude/skills/wl-verification/SKILL.md"
+        previous = self.home / old
+        previous.parent.mkdir(parents=True)
+        previous.write_text("old")
+        state.write_text(w.json.dumps({**w.json.loads(state.read_text()), old: "old"}))
+        with self.assertRaises(ValueError):
+            w.plan(self.home, self.agents)
+        canonical = self.home / ".agents/skills/verification"
+        canonical.mkdir(parents=True)
+        (canonical / "SKILL.md").write_bytes((w.ROOT / "skills/verification/SKILL.md").read_bytes())
+        (self.home / ".claude/skills/verification").symlink_to(canonical)
+        migration = w.plan(self.home, self.agents)
+        previous.write_text("manual")
+        with self.assertRaises(ValueError):
+            w.plan(self.home, self.agents)
+        previous.write_text("old")
+        w.apply(self.home, migration)
+        self.assertFalse(previous.exists())
+        self.assertTrue((canonical / "SKILL.md").is_file())
+        name = sorted((self.home / ".agent-workflow/backups").glob("*.json"))[-1].name
+        w.apply(self.home, w.restore(self.home, name))
+        self.assertEqual(previous.read_text(), "old")
 
     def test_interruption_and_manual_change(self):
         name = self.install()

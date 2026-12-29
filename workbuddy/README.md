@@ -1,5 +1,3 @@
-# workbuddy
+# WorkBuddy
 
-仅注册四个通用技能到 `~/.workbuddy/skills/`，遵循现有共享技能目录约定。不替换身份、授权、全局规则或项目配置。需已存在该应用的技能目录。
-
-在仓库根目录预览 `python3 -B install.py workbuddy`；确认后加 `--apply`。在新对话中检查 wl-verification 是否可选。看不到时先核本机版本的技能发现路径，不自动改设置。
+当前使用的 skills CLI 1.13.0 没有独立的 WorkBuddy 目标。先按首页安装到公共目录，再从仓库根运行 `sh workbuddy/link.sh`。只在现有的 `~/.workbuddy/skills/` 中逐项链接四个技能，遇到非预期的同名目录或链接即停，不替换整个技能目录。后续更新公共副本即可，无需再次复制。

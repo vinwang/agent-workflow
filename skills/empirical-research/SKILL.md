@@ -1,5 +1,5 @@
 ---
-name: wl-empirical-research
+name: empirical-research
 description: 在需要用实验、数据或资料比较方案、验证经验判断或解释结果时使用；单纯的交付检查不需要套用研究流程。
 ---
 

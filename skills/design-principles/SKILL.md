@@ -1,5 +1,5 @@
 ---
-name: wl-design-principles
+name: design-principles
 description: 产品或工程有多种可行路线，尤其要权衡已有能力与重写、质量与速度、自动化与用户控制、成本与并行度时使用。不是单纯的视觉设计规范。
 ---
 

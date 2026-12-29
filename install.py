@@ -1,4 +1,4 @@
-"""个人工作流：预览、更新、恢复。只写本机固定入口，不调用模型或网络。"""
+"""管理全局规则和旧版迁移。技能由 npx skills add 安装。"""
 import argparse
 import fcntl
 import json
@@ -12,10 +12,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 RULES = {"codex": ".codex/AGENTS.md", "claude": ".claude/CLAUDE.md",
          "orca": ".orca/bots/bot/SOUL.md"}
-LINKS = {"claude": ".claude/skills", "workbuddy": ".workbuddy/skills",
-         "codebuddy": ".codebuddy/skills"}
-SKILLS = ("wl-design-principles", "wl-project-goals", "wl-empirical-research", "wl-verification")
-FILES = [f"{s}/SKILL.md" for s in SKILLS] + ["wl-verification/references/ttlflow.md"]
+SKILLS = ("design-principles", "project-goals", "empirical-research", "verification")
+LEGACY = {f".{a}/skills/wl-{s}/{file}": f".{a}/skills/{s}/{file}"
+          for a in ("agents", "claude", "workbuddy", "codebuddy") for s in SKILLS
+          for file in (["SKILL.md", "references/ttlflow.md"] if s == "verification" else ["SKILL.md"])}
 START, END = "<!-- agent-workflow:start -->", "<!-- agent-workflow:end -->"
 STATE = ".agent-workflow/installed.json"
 
@@ -88,14 +88,6 @@ def plan(home, agents):
     owned = prior.copy()
     changes = {}
 
-    def put(key, value):
-        before = read(home, key)
-        if key != STATE:
-            check(before == prior.get(key) or before == value, "同名技能冲突或已手改：" + key)
-            owned[key] = value
-        if before != value:
-            changes[key] = [before, value]
-
     for agent in agents:
         if agent in RULES:
             key = RULES[agent]
@@ -103,16 +95,22 @@ def plan(home, agents):
             value, owned[key] = render(agent, before, prior.get(key))
             if value != before:
                 changes[key] = [before, value]
-    roots = [".agents/skills"]
-    for name in agents:
-        if name in LINKS:
-            if name != "claude":
-                check(target(home, LINKS[name]).is_dir(), "缺少现有技能目录：" + LINKS[name])
-            roots.append(LINKS[name])
-    for path in FILES:
-        data = source("shared/skills/" + path) + "\n"
-        for root in roots:
-            put(root + "/" + path, data)
+    # 迁移时保留未选入口依赖的旧技能。只收回上一版有记录且未被修改的文件。
+    if not any("wl-" + s in owned.get(key, "") for s in SKILLS for key in RULES.values()):
+        for key, new_key in LEGACY.items():
+            if key not in prior:
+                continue
+            current = read(home, key)
+            if current is not None:
+                check(current == prior[key], "旧技能有手改，先合并：" + key)
+                skill_path = new_key.split("/skills/", 1)[1]
+                dest = home / new_key
+                canonical = target(home, ".agents/skills/" + skill_path)
+                check(dest.is_file() and dest.resolve() == canonical and
+                      dest.read_bytes() == (ROOT / "skills" / skill_path).read_bytes(),
+                      "先用 npx skills 安装并核对共享链接：" + new_key)
+                changes[key] = [current, None]
+            del owned[key]
     if prior != owned:
         changes[STATE] = [raw, json.dumps(owned, ensure_ascii=False, sort_keys=True, indent=2) + "\n"]
     return changes
@@ -179,7 +177,7 @@ def apply(home, changes):
 def restore(home, name):
     check(Path(name).name == name and name.endswith(".json"), "只接受本机备份文件名")
     saved = json.loads(read(home, ".agent-workflow/backups/" + name) or "null")
-    valid = {STATE, *RULES.values()} | {r + "/" + p for r in [".agents/skills", *LINKS.values()] for p in FILES}
+    valid = {STATE, *RULES.values(), *LEGACY}
     check(isinstance(saved, dict) and saved.keys() <= valid, "备份范围不符")
     changes = {}
     for key, (old, new) in saved.items():
@@ -194,13 +192,13 @@ def restore(home, name):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("agents", nargs="*", help="codex claude orca workbuddy codebuddy")
+    parser.add_argument("agents", nargs="*", help="codex claude orca；技能用 npx skills add")
     parser.add_argument("--apply", action="store_true", help="写入；不加只预览")
     parser.add_argument("--restore", metavar="备份文件名")
     args = parser.parse_args()
     home = Path.home().resolve()
     agents = args.agents or ["codex", "claude"]
-    check(set(agents) <= set(RULES) | set(LINKS), "未知 Agent")
+    check(set(agents) <= set(RULES), "规则仅支持 codex claude orca；技能请用 npx skills add")
     check(not (args.restore and args.agents), "恢复不接受 Agent 参数")
     os.umask(0o077)
     if args.apply:

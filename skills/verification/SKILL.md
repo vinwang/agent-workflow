@@ -1,5 +1,5 @@
 ---
-name: wl-verification
+name: verification
 description: 在交付实现、修复、文档或其他产物，需要核对是否达到原始要求并报告证据时使用；不代替制定目标或研究因果。
 ---
 
